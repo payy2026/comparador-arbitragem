@@ -92,6 +92,7 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
   <label>Volume mínimo 24h (US$)<input id="minv" type="number" value="200000" step="50000"></label>
   <label class="ck"><input type="checkbox" id="best1" checked>Só a melhor rota de cada moeda</label>
   <label class="ck"><input type="checkbox" id="onlypos">Só com lucro</label>
+  <label class="ck"><input type="checkbox" id="nosus" checked>Esconder suspeitas (acima de 5%)</label>
  </div>
  <div class="scroll"><table class="stack"><thead><tr><th>Par</th><th>Rota</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Bruto</th><th class="n">Taxas</th><th class="n">Líquido</th><th class="n">Lucro no valor</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="9" class="empty">Buscando preços…</td></tr></tbody></table></div>
 </div></section>
@@ -152,9 +153,10 @@ const SRC={
  "Binance.US":async()=>{for(const t of await j('https://api.binance.us/api/v3/ticker/24hr')){const s=split(t.symbol);if(s)add(s[0],s[1],'Binance.US',+t.bidPrice,+t.askPrice,+t.quoteVolume)}},
  Bitstamp:async()=>{for(const t of await j('https://www.bitstamp.net/api/v2/ticker/')){const [b,q]=String(t.pair).split('/');if(q)add(b,q,'Bitstamp',+t.bid,+t.ask,+t.volume*+t.last)}},
  CoinW:async()=>{for(const [k,t] of Object.entries((await j('https://api.coinw.com/api/v1/public?command=returnTicker')).data)){if(+t.isFrozen)continue;const [b,q]=k.split('_');if(q)add(b,q,'CoinW',+t.highestBid,+t.lowestAsk,+t.baseVolume)}},
- Upbit:async()=>{const m=(await j('https://api.upbit.com/v1/market/all')).map(x=>x.market),vol={};
-  for(let i=0;i<m.length;i+=100){for(const t of await j('https://api.upbit.com/v1/ticker?markets='+m.slice(i,i+100).join(',')))vol[t.market]=t.acc_trade_price_24h;await sleep(200)}
-  for(let i=0;i<m.length;i+=100){for(const o of await j('https://api.upbit.com/v1/orderbook?markets='+m.slice(i,i+100).join(','))){const u=o.orderbook_units?.[0];if(!u)continue;const [q,b]=o.market.split('-');add(b,q,'Upbit',+u.bid_price,+u.ask_price,vol[o.market])}await sleep(200)}},
+ Upbit:async()=>{const uj=async u=>{for(let k=0;k<4;k++){const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(r.status===429){await sleep(1200*(k+1));continue}if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}throw new Error('HTTP 429 (limite de consultas)')};
+  const m=(await uj('https://api.upbit.com/v1/market/all')).map(x=>x.market),vol={};
+  for(let i=0;i<m.length;i+=100){await sleep(400);for(const t of await uj('https://api.upbit.com/v1/ticker?markets='+m.slice(i,i+100).join(',')))vol[t.market]=t.acc_trade_price_24h}
+  for(let i=0;i<m.length;i+=100){await sleep(400);for(const o of await uj('https://api.upbit.com/v1/orderbook?markets='+m.slice(i,i+100).join(','))){const u=o.orderbook_units?.[0];if(!u)continue;const [q,b]=o.market.split('-');add(b,q,'Upbit',+u.bid_price,+u.ask_price,vol[o.market])}}},
  Bithumb:async()=>{const [ob,tk]=await Promise.all([j('https://api.bithumb.com/public/orderbook/ALL_KRW?count=1'),j('https://api.bithumb.com/public/ticker/ALL_KRW')]);
   for(const [c,o] of Object.entries(ob.data)){if(!o||!o.bids||!o.bids.length||!o.asks.length)continue;add(c,'KRW','Bithumb',+o.bids[0].price,+o.asks[0].price,+(tk.data[c]?.acc_trade_value_24H||0))}},
  Foxbit:async()=>{for(const t of (await j('https://api.foxbit.com.br/rest/v3/markets/ticker/24hr')).data){const s=split(t.market_symbol);if(s)add(s[0],s[1],'Foxbit',+t.best?.bid?.price,+t.best?.ask?.price,+t.rolling_24h.quote_volume)}},
@@ -177,18 +179,20 @@ function buildUSD(){USD={};for(const s of STABLE)USD[s]=1;
 }
 
 async function load(){
+ if(load.busy)return;load.busy=true;
  $('go').disabled=true;$('go').textContent='Atualizando…';
  P={};STATUS={};
- await Promise.all(Object.entries(SRC).filter(([n])=>ON.has(n)).map(async([n,f])=>{try{await f();STATUS[n]='ok'}catch(e){STATUS[n]=e.message||'erro'}}));
+ let done=0;const tick=()=>{$('go').textContent=`Atualizando… ${++done}/${ON.size}`};
+ await Promise.all(Object.entries(SRC).filter(([n])=>ON.has(n)).map(async([n,f])=>{try{await f();STATUS[n]='ok'}catch(e){STATUS[n]=e.message||'erro'}tick()}));
  buildUSD();
- if(ON.has('Coinbase')){try{await COINBASE();STATUS.Coinbase='ok'}catch(e){STATUS.Coinbase=e.message||'erro'}}
+ if(ON.has('Coinbase')){compute();try{await COINBASE();STATUS.Coinbase='ok'}catch(e){STATUS.Coinbase=e.message||'erro'}tick()}
  TS=new Date();buildUSD();
  const qs={};for(const k of Object.keys(P)){const q=k.split('/')[1];qs[q]=(qs[q]||0)+P[k].length}
  const cur=$('quote').value;
  $('quote').innerHTML='<option value="">todas</option>'+Object.entries(qs).filter(([,n])=>n>=3).sort((a,b)=>b[1]-a[1]).map(([q,n])=>`<option value="${esc(q)}">${esc(q)} (${n})</option>`).join('');
  $('quote').value=cur;
  chips();
- $('go').disabled=false;$('go').textContent='Atualizar agora';
+ $('go').disabled=false;$('go').textContent='Atualizar agora';load.busy=false;
  compute();
 }
 
@@ -224,8 +228,8 @@ function compute(){
 
 const TL={same:'Mesmo par',in:'USDT→local',out:'Local→USDT',tri:'Triangular'};
 function filtered(){
- const q=$('q').value.trim().toUpperCase(),t=$('type').value,qt=$('quote').value,one=$('best1').checked,pos=$('onlypos').checked,seen=new Set(),out=[];
- for(const r of ROWS){if(q&&!r.c.toUpperCase().includes(q))continue;if(t&&r.type!==t)continue;if(qt&&r.q!==qt&&!(r.type==='tri'&&r.c.includes('/'+qt)))continue;if(pos&&r.n<=0)continue;
+ const q=$('q').value.trim().toUpperCase(),t=$('type').value,qt=$('quote').value,one=$('best1').checked,pos=$('onlypos').checked,sus=$('nosus').checked,seen=new Set(),out=[];
+ for(const r of ROWS){if(q&&!r.c.toUpperCase().includes(q))continue;if(t&&r.type!==t)continue;if(qt&&r.q!==qt&&!(r.type==='tri'&&r.c.includes('/'+qt)))continue;if(pos&&r.n<=0)continue;if(sus&&r.g>0.05)continue;
   if(one){if(seen.has(r.b))continue;seen.add(r.b)}out.push(r);if(out.length>=200)break}
  return out;
 }
@@ -271,7 +275,7 @@ async function depth(r,id){
  }catch(e){el.textContent='Não consegui ler o livro: '+e.message}
 }
 
-['q','type','quote','best1','onlypos'].forEach(id=>$(id).addEventListener('input',render));
+['q','type','quote','best1','onlypos','nosus'].forEach(id=>$(id).addEventListener('input',render));
 ['amt','wd'].forEach(id=>$(id).addEventListener('input',()=>{render();hero()}));
 $('minv').addEventListener('input',compute);
 $('go').onclick=load;
