@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comparador de arbitragem</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: mesa de operações, direta, números primeiro
+   IDEA: um placar de câmbio — a melhor rota em destaque, o resto em fila
+   PICTURE: o resultado ao vivo grande + barra de spread bruto vs taxas
+   COLOUR/TYPE: gelo #dff1f7, tinta #06222e, rosa #ff2e7e; Space Grotesk + Inter
+   LAYOUT: controles e destaque no topo, tabela ordenada abaixo */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f9);--card:light-dark(#fff,#0c3242);--mute:light-dark(#4b6874,#8fb3c1);--line:light-dark(#b9dbe6,#1d4b5c);--hot:#ff2e7e;--ok:light-dark(#0a7a55,#3ddc97);--bad:light-dark(#b3263e,#ff7a90)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,16px)}.wrap{max-width:1240px;margin:auto}
+.scroll{overflow-x:auto}button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:stretch}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:clamp(32px,5vw,50px)}.sub{color:var(--mute);margin:10px 0 18px;max-width:60ch}
+.hero{background:var(--ink);color:var(--bg);border-radius:18px;padding:clamp(18px,3vw,30px);display:flex;flex-direction:column;gap:10px;justify-content:center}
+.hero .lbl{font-size:14px;opacity:.75}.big{font-size:clamp(44px,8vw,84px);color:var(--hot)}
+.hero .route{font-size:18px;font-weight:600}.hero .meta{font-size:14px;opacity:.8}
+.meter{height:12px;border-radius:6px;background:rgba(255,255,255,.15);overflow:hidden;display:flex}.meter i{display:block;height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.chip{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line)}
+.chip.ok::before{content:"● ";color:var(--ok)}.chip.err::before{content:"● ";color:var(--bad)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:4px}
+.ctl label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.ctl input,.ctl select{min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);width:150px}
+.pickh{font-size:13px;color:var(--mute);margin-top:16px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.pick label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-size:15px;cursor:pointer;user-select:none}
+.pick input{width:18px;height:18px;accent-color:var(--hot);margin:0}
+.pick label:has(input:checked){border-color:var(--ink);font-weight:600}
+.pick button{min-height:40px;padding:0 14px;font-size:14px}
+</style>
+<section class="band"><div class="wrap top">
+ <div>
+  <h1>Onde a arbitragem compensa agora</h1>
+  <p class="sub">Preços ao vivo de 8 corretoras e de todos os pares delas (USDT, USDC, BTC, ETH, EUR, USD, BRL e outros), com as taxas descontadas. Inclui triangulação dentro de cada corretora. Confira depósitos e saques antes de transferir.</p>
+  <div class="ctl">
+   <label>Valor da operação (R$)<input id="amt" type="number" min="0" step="100" value="10000"></label>
+   <label>Custo de saque fixo (R$)<input id="wd" type="number" min="0" step="1" value="10"></label>
+   <label>Atualizar a cada<select id="every"><option value="0">manual</option><option value="30">30 s</option><option value="60" selected>1 min</option><option value="300">5 min</option></select></label>
+   <button id="go">Atualizar agora</button>
+  </div>
+  <div class="pickh">Corretoras usadas no cálculo</div>
+  <div class="pick" id="pick"></div>
+  <div class="chips" id="chips"></div>
+ </div>
+ <div class="hero" id="hero"><div class="lbl">Carregando preços…</div><div class="big">–</div></div>
+</div></section>
+
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,2.5vw,24px)}
+.row2{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px}
+.row2 label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.row2 input,.row2 select{min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+.row2 .ck{flex-direction:row;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-size:15px}
+.row2 .ck input{width:20px;height:20px;min-height:0}
+h2{font-size:26px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;color:var(--mute);text-align:left;font-weight:600;padding:8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pos{color:var(--ok);font-weight:700}.neg{color:var(--bad)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.warn{color:var(--hot);font-size:13px;display:block}
+td button{min-height:36px;padding:0 12px;font-size:14px}
+.depth{font-size:14px;color:var(--mute);margin-top:6px}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap panel">
+ <h2>Todas as rotas</h2>
+ <div class="row2">
+  <label>Moeda<input id="q" placeholder="ex.: BTC, SOL"></label>
+  <label>Tipo de rota<select id="type"><option value="">todas</option><option value="same">Mesmo par entre corretoras</option><option value="us2br">US$ lá fora → R$ aqui</option><option value="br2us">R$ aqui → US$ lá fora</option><option value="tri">Triangular dentro da corretora</option></select></label>
+  <label>Moeda de cotação<select id="quote"><option value="">todas</option></select></label>
+  <label>Volume mínimo 24h (US$)<input id="minv" type="number" value="200000" step="50000"></label>
+  <label class="ck"><input type="checkbox" id="best1" checked>Só a melhor rota de cada moeda</label>
+  <label class="ck"><input type="checkbox" id="onlypos">Só com lucro</label>
+ </div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Par</th><th>Rota</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Bruto</th><th class="n">Taxas</th><th class="n">Líquido</th><th class="n">Lucro no valor</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="9" class="empty">Buscando preços…</td></tr></tbody></table></div>
+</div></section>
+
+<style>
+.fees{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.fees label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.fees input{min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card)}
+.notes{color:var(--mute);font-size:14px;max-width:80ch}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>Taxa de negociação por corretora (% por ordem a mercado)</h2>
+ <div class="fees" id="fees"></div>
+ <details class="notes" style="margin-top:18px"><summary>Como o cálculo funciona</summary>
+ <p><b>Bruto</b> = preço de venda (melhor oferta de compra no destino) ÷ preço de compra (melhor oferta de venda na origem) − 1. <b>Líquido</b> = bruto − taxas de cada ordem da rota. “Mesmo par” compara exatamente o mesmo par (ex.: ETH/BTC na Binance contra ETH/BTC na OKX). Nas rotas que mudam de moeda, a conversão USDT↔R$ é feita na própria corretora brasileira e entra como uma ordem a mais. A triangular usa três ordens na mesma corretora (ex.: USDT → SOL → BTC → USDT), sem transferir nada. O volume mínimo é convertido para dólar pela cotação de cada moeda. <b>Lucro no valor</b> = valor × líquido − custo de saque fixo, considerando só o topo do livro. O botão “Profundidade” lê o livro de ofertas e mostra quanto dá para executar enquanto ainda há lucro.</p>
+ <p>Diferenças acima de 5% quase sempre são tokens diferentes com o mesmo nome ou redes com depósito/saque suspenso. KuCoin, MEXC e HTX não liberam leitura pelo navegador, por isso ficaram de fora. Isto é uma ferramenta de cálculo, não recomendação de investimento.</p></details>
+</div></section>
+
+<script>
+{
+const EX={Binance:.1,OKX:.1,Bybit:.1,Bitget:.1,Gate:.1,Kraken:.4,"Mercado Bitcoin":.7,Foxbit:.5};
+let FEE={...EX};try{Object.assign(FEE,JSON.parse(localStorage.getItem('arbFees')||'{}'))}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtP=v=>v>=1000?v.toLocaleString('pt-BR',{maximumFractionDigits:2}):v.toLocaleString('pt-BR',{maximumSignificantDigits:6});
+const pct=v=>(v>=0?'+':'')+v.toFixed(2).replace('.',',')+'%';
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const j=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};
+$('fees').innerHTML=Object.keys(EX).map(e=>`<label>${esc(e)}<input type="number" step="0.01" min="0" data-ex="${esc(e)}" value="${FEE[e]}"></label>`).join('');
+$('fees').addEventListener('input',ev=>{const e=ev.target.dataset.ex;if(!e)return;FEE[e]=+ev.target.value||0;try{localStorage.setItem('arbFees',JSON.stringify(FEE))}catch(x){}compute()});
+
+// cotações reconhecidas ao separar símbolos colados (ex.: ETHBTC)
+const QUOTES=['FDUSD','USDT','USDC','TUSD','USDE','USD1','BUSD','DAI','PYUSD','EURI','USD','EUR','BRL','TRY','GBP','JPY','AUD','CAD','CHF','MXN','ARS','PLN','RON','UAH','ZAR','IDR','COP','CZK','KRW','BTC','ETH','BNB','SOL','XRP','DOGE','TRX','DOT'].sort((a,b)=>b.length-a.length);
+const STABLE=new Set(['USDT','USDC','FDUSD','TUSD','USDE','USD1','BUSD','DAI','PYUSD','USD']);
+const split=s=>{s=s.toUpperCase();for(const q of QUOTES)if(s.length>q.length&&s.endsWith(q))return [s.slice(0,-q.length),q];return null};
+const norm=c=>c.replace(/^XBT$/,'BTC').replace(/^XDG$/,'DOGE');
+
+let P={},STATUS={},ROWS=[],TS=null,timer=null;
+let ON=new Set(Object.keys(EX));try{const s=JSON.parse(localStorage.getItem('arbOn')||'null');if(Array.isArray(s))ON=new Set(s.filter(e=>e in EX))}catch(e){}
+const saveOn=()=>{try{localStorage.setItem('arbOn',JSON.stringify([...ON]))}catch(e){}};
+$('pick').innerHTML=Object.keys(EX).map(e=>`<label><input type="checkbox" data-pk="${esc(e)}" ${ON.has(e)?'checked':''}>${esc(e)}</label>`).join('')+'<button class="ghost" id="pkAll">Todas</button><button class="ghost" id="pkBR">Só as que têm real (R$)</button>';
+const syncPick=()=>$('pick').querySelectorAll('input[data-pk]').forEach(i=>i.checked=ON.has(i.dataset.pk));
+const pickChanged=()=>{saveOn();const miss=[...ON].some(e=>!(e in STATUS));miss?load():(compute(),chips())};
+$('pick').addEventListener('change',ev=>{const e=ev.target.dataset.pk;if(!e)return;ev.target.checked?ON.add(e):ON.delete(e);pickChanged()});
+$('pick').addEventListener('click',ev=>{if(ev.target.id==='pkAll'){ON=new Set(Object.keys(EX))}else if(ev.target.id==='pkBR'){ON=new Set(['Binance','Mercado Bitcoin','Foxbit'])}else return;syncPick();pickChanged()});
+function add(b,q,ex,bid,ask,vol){if(!(bid>0&&ask>0&&ask<bid*2))return;b=norm(b);q=norm(q);(P[b+'/'+q]??=[]).push({ex,b,q,bid,ask,vol:+vol||0})}
+const SRC={
+ Binance:async()=>{for(const t of await j('https://api.binance.com/api/v3/ticker/24hr')){const s=split(t.symbol);if(s)add(s[0],s[1],'Binance',+t.bidPrice,+t.askPrice,+t.quoteVolume)}},
+ OKX:async()=>{for(const t of (await j('https://www.okx.com/api/v5/market/tickers?instType=SPOT')).data){const [b,q]=t.instId.split('-');add(b,q,'OKX',+t.bidPx,+t.askPx,+t.volCcy24h)}},
+ Bybit:async()=>{for(const t of (await j('https://api.bybit.com/v5/market/tickers?category=spot')).result.list){const s=split(t.symbol);if(s)add(s[0],s[1],'Bybit',+t.bid1Price,+t.ask1Price,+t.turnover24h)}},
+ Bitget:async()=>{for(const t of (await j('https://api.bitget.com/api/v2/spot/market/tickers')).data){const s=split(t.symbol);if(s)add(s[0],s[1],'Bitget',+t.bidPr,+t.askPr,+t.quoteVolume)}},
+ Gate:async()=>{for(const t of await j('https://api.gateio.ws/api/v4/spot/tickers')){const [b,q]=t.currency_pair.split('_');add(b,q,'Gate',+t.highest_bid,+t.lowest_ask,+t.quote_volume)}},
+ Kraken:async()=>{const [ap,tk]=await Promise.all([j('https://api.kraken.com/0/public/AssetPairs'),j('https://api.kraken.com/0/public/Ticker')]);
+  for(const [k,t] of Object.entries(tk.result)){const w=ap.result[k]?.wsname;if(!w)continue;const [b,q]=w.split('/');add(b,q,'Kraken',+t.b[0],+t.a[0],+t.v[1]*+t.p[1])}},
+ Foxbit:async()=>{for(const t of (await j('https://api.foxbit.com.br/rest/v3/markets/ticker/24hr')).data){const s=split(t.market_symbol);if(s)add(s[0],s[1],'Foxbit',+t.best?.bid?.price,+t.best?.ask?.price,+t.rolling_24h.quote_volume)}},
+ "Mercado Bitcoin":async()=>{const s=await j('https://api.mercadobitcoin.net/api/v4/symbols');const L=s.symbol.filter((x,i)=>s.type[i]==='CRYPTO');
+  await Promise.all(Array.from({length:Math.ceil(L.length/40)},(_,i)=>j('https://api.mercadobitcoin.net/api/v4/tickers?symbols='+L.slice(i*40,i*40+40).join(',')).then(tk=>{for(const t of tk){const [b,q]=t.pair.split('-');add(b,q,'Mercado Bitcoin',+t.buy,+t.sell,+t.vol*+t.last)}}).catch(()=>{})))},
+};
+
+// cotação de qualquer moeda em dólar, para o filtro de volume e o valor da operação
+let USD={};
+function buildUSD(){USD={};for(const s of STABLE)USD[s]=1;
+ const mid=k=>{const L=P[k];if(!L||!L.length)return null;const x=L.find(y=>y.ex==='Binance')||L[0];return (x.bid+x.ask)/2};
+ for(const k of Object.keys(P)){const [b,q]=k.split('/');if(STABLE.has(q)&&!USD[b]){const m=mid(k);if(m)USD[b]=m}}
+ for(const k of Object.keys(P)){const [b,q]=k.split('/');if(STABLE.has(b)&&!USD[q]){const m=mid(k);if(m)USD[q]=1/m}}
+}
+
+async function load(){
+ $('go').disabled=true;$('go').textContent='Atualizando…';
+ P={};STATUS={};
+ await Promise.all(Object.entries(SRC).filter(([n])=>ON.has(n)).map(async([n,f])=>{try{await f();STATUS[n]='ok'}catch(e){STATUS[n]=e.message||'erro'}}));
+ TS=new Date();buildUSD();
+ const qs={};for(const k of Object.keys(P)){const q=k.split('/')[1];qs[q]=(qs[q]||0)+P[k].length}
+ const cur=$('quote').value;
+ $('quote').innerHTML='<option value="">todas</option>'+Object.entries(qs).filter(([,n])=>n>=3).sort((a,b)=>b[1]-a[1]).map(([q,n])=>`<option value="${esc(q)}">${esc(q)} (${n})</option>`).join('');
+ $('quote').value=cur;
+ chips();
+ $('go').disabled=false;$('go').textContent='Atualizar agora';
+ compute();
+}
+
+function chips(){
+ const st=Object.entries(STATUS).filter(([n])=>ON.has(n));
+ $('chips').innerHTML=st.map(([n,s])=>`<span class="chip ${s==='ok'?'ok':'err'}" title="${esc(s)}">${esc(n)}${s==='ok'?'':' (falhou)'}</span>`).join('')+(TS?`<span class="chip">${Object.keys(P).length} pares · ${TS.toLocaleTimeString('pt-BR')}</span>`:'');
+}
+function compute(){
+ const f=e=>(FEE[e]||0)/100,R=[],minv=+$('minv').value||0;
+ if(ON.size<1){ROWS=[];$('tb').innerHTML='<tr><td colspan="9" class="empty">Selecione pelo menos uma corretora.</td></tr>';$('hero').innerHTML='<div class="lbl">Nenhuma corretora selecionada</div><div class="big">–</div>';return}
+ const ok=x=>ON.has(x.ex)&&(x.vol*(USD[x.q]||0))>=minv;
+ // 1) mesmo par entre corretoras
+ for(const [k,L0] of Object.entries(P)){const L=L0.filter(ok);if(L.length<2)continue;
+  for(const B of L)for(const S of L)if(B.ex!==S.ex)R.push({c:k,b:B.b,q:B.q,type:'same',route:`${B.ex} → ${S.ex}`,buy:B.ask,sell:S.bid,g:S.bid/B.ask-1,fees:f(B.ex)+f(S.ex),bx:B.ex,sx:S.ex})}
+ // 2) US$ lá fora ↔ R$ no Brasil (conversão USDT/BRL na corretora brasileira)
+ const U={};for(const x of P['USDT/BRL']||[])U[x.ex]=x;
+ for(const [k,L0] of Object.entries(P)){const [b,q]=k.split('/');if(q!=='BRL'||STABLE.has(b))continue;const US=(P[b+'/USDT']||[]).filter(ok);
+  for(const S of L0.filter(ok)){const u=U[S.ex];if(!u)continue;
+   for(const X of US){if(X.ex===S.ex)continue;
+    R.push({c:b+'/USDT→BRL',b,q:'BRL',type:'us2br',route:`${X.ex} (US$) → ${S.ex} (R$)`,buy:X.ask,sell:S.bid,g:S.bid/(X.ask*u.ask)-1,fees:f(X.ex)+2*f(S.ex)});
+    R.push({c:b+'/BRL→USDT',b,q:'BRL',type:'br2us',route:`${S.ex} (R$) → ${X.ex} (US$)`,buy:S.ask,sell:X.bid,g:(X.bid*u.bid)/S.ask-1,fees:f(X.ex)+2*f(S.ex)})}}}
+ // 3) triangular dentro de cada corretora: Q1 → X → Q2 → Q1
+ const by={};for(const L of Object.values(P))for(const x of L)if(ok(x))((by[x.ex]??={})[x.b]??=[]).push(x);
+ const idx={};for(const L of Object.values(P))for(const x of L)idx[x.ex+'|'+x.b+'/'+x.q]=x;
+ for(const [ex,M] of Object.entries(by))for(const [b,L] of Object.entries(M))if(L.length>1)
+  for(const A of L)for(const C of L){if(A===C)continue;const q1=A.q,q2=C.q;
+   let conv=null,cp=idx[ex+'|'+q2+'/'+q1];if(cp)conv=cp.bid;else{cp=idx[ex+'|'+q1+'/'+q2];if(cp)conv=1/cp.ask}
+   if(!conv)continue;
+   R.push({c:`${b} via ${q1}/${q2}`,b,q:q1,type:'tri',route:`${ex}: ${q1} → ${b} → ${q2} → ${q1}`,buy:A.ask,sell:C.bid,g:C.bid*conv/A.ask-1,fees:3*f(ex)})}
+ for(const r of R)r.n=r.g-r.fees;
+ R.sort((a,b)=>b.n-a.n);ROWS=R;render();hero();
+}
+
+const TL={same:'Mesmo par',us2br:'US$→R$',br2us:'R$→US$',tri:'Triangular'};
+function filtered(){
+ const q=$('q').value.trim().toUpperCase(),t=$('type').value,qt=$('quote').value,one=$('best1').checked,pos=$('onlypos').checked,seen=new Set(),out=[];
+ for(const r of ROWS){if(q&&!r.c.toUpperCase().includes(q))continue;if(t&&r.type!==t)continue;if(qt&&r.q!==qt&&!(r.type==='tri'&&r.c.includes('/'+qt)))continue;if(pos&&r.n<=0)continue;
+  if(one){if(seen.has(r.b))continue;seen.add(r.b)}out.push(r);if(out.length>=200)break}
+ return out;
+}
+function profit(r){return (+$('amt').value||0)*r.n-(+$('wd').value||0)}
+function render(){
+ const L=filtered();
+ if(!L.length){$('tb').innerHTML='<tr><td colspan="9" class="empty">Nenhuma rota com esses filtros.</td></tr>';return}
+ $('tb').innerHTML=L.map((r,i)=>{const p=profit(r),sus=r.g>0.05;
+  return `<tr><td><b>${esc(r.c)}</b> <span class="tag">${TL[r.type]}</span></td><td>${esc(r.route)}${sus?'<span class="warn">Diferença suspeita: confira se é o mesmo token e se a rede está aberta</span>':''}<div class="depth" id="d${i}"></div></td>
+  <td class="n">${fmtP(r.buy)}</td><td class="n">${fmtP(r.sell)}</td><td class="n">${pct(r.g*100)}</td><td class="n">${(r.fees*100).toFixed(2).replace('.',',')}%</td>
+  <td class="n ${r.n>0?'pos':'neg'}">${pct(r.n*100)}</td><td class="n ${p>0?'pos':'neg'}">${brl(p)}</td>
+  <td>${r.type==='same'&&BOOK[r.bx]&&BOOK[r.sx]?`<button class="ghost" data-i="${i}">Profundidade</button>`:''}</td></tr>`}).join('');
+ $('tb').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>depth(L[+b.dataset.i],'d'+b.dataset.i));
+}
+function hero(){
+ const r=ROWS.find(x=>x.g<=0.05);const h=$('hero');
+ if(!r){h.innerHTML='<div class="lbl">Sem dados</div><div class="big">–</div>';return}
+ const m=Math.max(r.g,r.fees,1e-9),gW=Math.max(0,r.g/m*100),fW=r.fees/m*100;
+ h.innerHTML=`<div class="lbl">Melhor rota agora (entre ${ROWS.length.toLocaleString('pt-BR')} testadas, ignorando diferenças suspeitas acima de 5%)</div>
+ <div class="big">${pct(r.n*100)}</div><div class="route">${esc(r.c)} · ${esc(r.route)}</div>
+ <div class="meta">Bruto ${pct(r.g*100)} contra ${(r.fees*100).toFixed(2).replace('.',',')}% de taxas · lucro em ${brl(+$('amt').value||0)}: <b>${brl(profit(r))}</b></div>
+ <div class="meter" title="diferença bruta"><i style="width:${gW}%;background:var(--hot)"></i></div>
+ <div class="meter" title="taxas"><i style="width:${fW}%;background:#8fb3c1"></i></div>
+ <div class="meta">${r.n>0?'Compensa no topo do livro: confira a profundidade e se depósito e saque estão abertos.':'Nenhuma rota cobre as taxas neste momento.'}</div>`;
+}
+
+const BOOK={
+ Binance:(b,q)=>j(`https://api.binance.com/api/v3/depth?symbol=${b}${q}&limit=200`).then(d=>[d.asks,d.bids]),
+ OKX:(b,q)=>j(`https://www.okx.com/api/v5/market/books?instId=${b}-${q}&sz=200`).then(d=>[d.data[0].asks,d.data[0].bids]),
+ Bybit:(b,q)=>j(`https://api.bybit.com/v5/market/orderbook?category=spot&symbol=${b}${q}&limit=200`).then(d=>[d.result.a,d.result.b]),
+ Bitget:(b,q)=>j(`https://api.bitget.com/api/v2/spot/market/orderbook?symbol=${b}${q}&type=step0&limit=150`).then(d=>[d.data.asks,d.data.bids]),
+ Gate:(b,q)=>j(`https://api.gateio.ws/api/v4/spot/order_book?currency_pair=${b}_${q}&limit=200`).then(d=>[d.asks,d.bids]),
+ "Mercado Bitcoin":(b,q)=>j(`https://api.mercadobitcoin.net/api/v4/${b}-${q}/orderbook?limit=200`).then(d=>[d.asks,d.bids]),
+ Foxbit:(b,q)=>j(`https://api.foxbit.com.br/rest/v3/markets/${(b+q).toLowerCase()}/orderbook?depth=200`).then(d=>[d.asks,d.bids]),
+};
+async function depth(r,id){
+ const el=$(id);el.textContent='Lendo livros de ofertas…';
+ try{const [[asks],[,bids]]=await Promise.all([BOOK[r.bx](r.b,r.q),BOOK[r.sx](r.b,r.q)]);
+  let i=0,k=0,qa=+asks[0][1],qb=+bids[0][1],base=0,cost=0,rev=0;
+  while(i<asks.length&&k<bids.length){const pa=+asks[i][0],pb=+bids[k][0];if(pb/pa-1-r.fees<=0)break;const q=Math.min(qa,qb);base+=q;cost+=q*pa;rev+=q*pb;qa-=q;qb-=q;if(qa<=1e-12&&++i<asks.length)qa=+asks[i][1];if(qb<=1e-12&&++k<bids.length)qb=+bids[k][1]}
+  const net=rev-cost-cost*r.fees;
+  el.textContent=base>0?`Dá para executar ~${fmtP(base)} ${r.b} (${fmtP(cost)} ${r.q}) com lucro líquido de ${fmtP(net)} ${r.q} (≈ ${brl(net*(USD[r.q]||0)*(USD.BRL?1/USD.BRL:0))}) antes do saque.`:'No livro atual não sobra lucro depois das taxas.';
+ }catch(e){el.textContent='Não consegui ler o livro: '+e.message}
+}
+
+['q','type','quote','best1','onlypos'].forEach(id=>$(id).addEventListener('input',render));
+['amt','wd'].forEach(id=>$(id).addEventListener('input',()=>{render();hero()}));
+$('minv').addEventListener('input',compute);
+$('go').onclick=load;
+const sched=()=>{clearInterval(timer);const s=+$('every').value;if(s)timer=setInterval(load,s*1000)};
+$('every').addEventListener('change',sched);
+load();sched();
+}
+</script>
+</body>
+</html>
