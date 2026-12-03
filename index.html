@@ -108,7 +108,7 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
  <div class="fees" id="fees"></div>
  <details class="notes" style="margin-top:18px"><summary>Como o cálculo funciona</summary>
  <p><b>Bruto</b> = preço de venda (melhor oferta de compra no destino) ÷ preço de compra (melhor oferta de venda na origem) − 1. <b>Líquido</b> = bruto − taxas de cada ordem da rota. “Mesmo par” compara exatamente o mesmo par (ex.: ETH/BTC na Binance contra ETH/BTC na OKX). Nas rotas que mudam de moeda, a conversão USDT↔R$ é feita na própria corretora brasileira e entra como uma ordem a mais. A triangular usa três ordens na mesma corretora (ex.: USDT → SOL → BTC → USDT), sem transferir nada. O volume mínimo é convertido para dólar pela cotação de cada moeda. <b>Lucro no valor</b> = valor × líquido − custo de saque fixo, considerando só o topo do livro. O botão “Profundidade” lê o livro de ofertas e mostra quanto dá para executar enquanto ainda há lucro.</p>
- <p>Diferenças acima de 5% quase sempre são tokens diferentes com o mesmo nome ou redes com depósito/saque suspenso. KuCoin, MEXC, HTX, Bitfinex, BingX, Gemini, Poloniex e outras não liberam leitura pelo navegador, por isso ficaram de fora. Na Coinbase entram só os ~80 pares mais negociados. Upbit e Bithumb (won coreano) exigem conta bancária e cadastro na Coreia; servem mais como termômetro do prêmio coreano. As taxas padrão são estimativas do nível mais básico de cada corretora: ajuste para o seu. Isto é uma ferramenta de cálculo, não recomendação de investimento.</p></details>
+ <p>Diferenças acima de 5% quase sempre são tokens diferentes com o mesmo nome ou redes com depósito/saque suspenso. KuCoin, MEXC, HTX, Bitfinex, BingX, Gemini, Poloniex e outras não liberam leitura pelo navegador, por isso ficaram de fora. Na Coinbase entram só os ~80 pares mais negociados. A Upbit começa desligada porque limita muito as consultas pelo navegador e às vezes bloqueia por alguns minutos. Upbit e Bithumb (won coreano) exigem conta bancária e cadastro na Coreia; servem mais como termômetro do prêmio coreano. As taxas padrão são estimativas do nível mais básico de cada corretora: ajuste para o seu. Isto é uma ferramenta de cálculo, não recomendação de investimento.</p></details>
 </div></section>
 
 <script>
@@ -133,7 +133,7 @@ const split=s=>{s=s.toUpperCase();for(const q of QUOTES)if(s.length>q.length&&s.
 const norm=c=>c.replace(/^XBT$/,'BTC').replace(/^XDG$/,'DOGE');
 
 let P={},STATUS={},ROWS=[],TS=null,timer=null;
-let ON=new Set(Object.keys(EX));try{const s=JSON.parse(localStorage.getItem('arbOn2')||'null');if(Array.isArray(s))ON=new Set(s.filter(e=>e in EX))}catch(e){}
+let ON=new Set(Object.keys(EX).filter(e=>e!=='Upbit'));try{const s=JSON.parse(localStorage.getItem('arbOn2')||'null');if(Array.isArray(s))ON=new Set(s.filter(e=>e in EX))}catch(e){}
 const saveOn=()=>{try{localStorage.setItem('arbOn2',JSON.stringify([...ON]))}catch(e){}};
 $('pick').innerHTML=Object.keys(EX).map(e=>`<label><input type="checkbox" data-pk="${esc(e)}" ${ON.has(e)?'checked':''}>${esc(e)}</label>`).join('')+'<button class="ghost" id="pkAll">Todas</button><button class="ghost" id="pkBR">Só as que têm real (R$)</button>';
 const syncPick=()=>$('pick').querySelectorAll('input[data-pk]').forEach(i=>i.checked=ON.has(i.dataset.pk));
