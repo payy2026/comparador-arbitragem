@@ -44,12 +44,13 @@ h1{font-size:clamp(32px,5vw,50px)}.sub{color:var(--mute);margin:10px 0 18px;max-
 .pick label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-size:15px;cursor:pointer;user-select:none}
 .pick input{width:18px;height:18px;accent-color:var(--hot);margin:0}
 .pick label:has(input:checked){border-color:var(--ink);font-weight:600}
+.pick .nobc{font-size:11px;font-weight:400;color:var(--hot);margin-left:2px}
 .pick button{min-height:40px;padding:0 14px;font-size:14px}
 </style>
 <section class="band"><div class="wrap top">
  <div>
   <h1>Onde a arbitragem compensa agora</h1>
-  <p class="sub">Preços ao vivo de 15 corretoras e de todos os pares delas (USDT, USDC, BTC, ETH, EUR, USD, BRL e outros), com as taxas descontadas. Inclui triangulação dentro de cada corretora. Confira depósitos e saques antes de transferir.</p>
+  <p class="sub">Preços ao vivo de 12 corretoras abertas a brasileiros e de todos os pares delas (USDT, USDC, BTC, ETH, BRL e outros), com as taxas descontadas. Inclui triangulação dentro de cada corretora. Confira depósitos e saques antes de transferir.</p>
   <div class="ctl">
    <label>Valor da operação (R$)<input id="amt" type="number" min="0" step="100" value="10000"></label>
    <label>Custo de saque fixo (R$)<input id="wd" type="number" min="0" step="1" value="10"></label>
@@ -87,12 +88,13 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
  <h2>Todas as rotas</h2>
  <div class="row2">
   <label>Moeda<input id="q" placeholder="ex.: BTC, SOL"></label>
-  <label>Tipo de rota<select id="type"><option value="">todas</option><option value="same">Mesmo par entre corretoras</option><option value="in">USDT lá fora → moeda local (R$, won, US$, €)</option><option value="out">Moeda local → USDT lá fora</option><option value="tri">Triangular dentro da corretora</option></select></label>
+  <label>Tipo de rota<select id="type"><option value="">todas</option><option value="same">Mesmo par entre corretoras</option><option value="in">USDT lá fora → R$ aqui</option><option value="out">R$ aqui → USDT lá fora</option><option value="tri">Triangular dentro da corretora</option></select></label>
   <label>Moeda de cotação<select id="quote"><option value="">todas</option></select></label>
   <label>Volume mínimo 24h (US$)<input id="minv" type="number" value="200000" step="50000"></label>
   <label class="ck"><input type="checkbox" id="best1" checked>Só a melhor rota de cada moeda</label>
   <label class="ck"><input type="checkbox" id="onlypos">Só com lucro</label>
   <label class="ck"><input type="checkbox" id="nosus" checked>Esconder suspeitas (acima de 5%)</label>
+  <label class="ck"><input type="checkbox" id="bronly" checked>Só pares em cripto ou R$ (sem dólar, euro etc.)</label>
  </div>
  <div class="scroll"><table class="stack"><thead><tr><th>Par</th><th>Rota</th><th class="n">Compra</th><th class="n">Venda</th><th class="n">Bruto</th><th class="n">Taxas</th><th class="n">Líquido</th><th class="n">Lucro no valor</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="9" class="empty">Buscando preços…</td></tr></tbody></table></div>
 </div></section>
@@ -108,12 +110,12 @@ td button{min-height:36px;padding:0 12px;font-size:14px}
  <div class="fees" id="fees"></div>
  <details class="notes" style="margin-top:18px"><summary>Como o cálculo funciona</summary>
  <p><b>Bruto</b> = preço de venda (melhor oferta de compra no destino) ÷ preço de compra (melhor oferta de venda na origem) − 1. <b>Líquido</b> = bruto − taxas de cada ordem da rota. “Mesmo par” compara exatamente o mesmo par (ex.: ETH/BTC na Binance contra ETH/BTC na OKX). Nas rotas que mudam de moeda, a conversão USDT↔R$ é feita na própria corretora brasileira e entra como uma ordem a mais. A triangular usa três ordens na mesma corretora (ex.: USDT → SOL → BTC → USDT), sem transferir nada. O volume mínimo é convertido para dólar pela cotação de cada moeda. <b>Lucro no valor</b> = valor × líquido − custo de saque fixo, considerando só o topo do livro. O botão “Profundidade” lê o livro de ofertas e mostra quanto dá para executar enquanto ainda há lucro.</p>
- <p>Diferenças acima de 5% quase sempre são tokens diferentes com o mesmo nome ou redes com depósito/saque suspenso. KuCoin, MEXC, HTX, Bitfinex, BingX, Gemini, Poloniex e outras não liberam leitura pelo navegador, por isso ficaram de fora. Na Coinbase entram só os ~80 pares mais negociados. A Upbit começa desligada porque limita muito as consultas pelo navegador e às vezes bloqueia por alguns minutos. Upbit e Bithumb (won coreano) exigem conta bancária e cadastro na Coreia; servem mais como termômetro do prêmio coreano. As taxas padrão são estimativas do nível mais básico de cada corretora: ajuste para o seu. Isto é uma ferramenta de cálculo, não recomendação de investimento.</p></details>
+ <p>Diferenças acima de 5% quase sempre são tokens diferentes com o mesmo nome ou redes com depósito/saque suspenso. Entram só corretoras em que brasileiro consegue se cadastrar. Ligadas por padrão: as que pediram autorização ao Banco Central até 30/10/2026 (Binance, OKX, Bybit, Bitget, Kraken, Coinbase, Mercado Bitcoin e Foxbit) e podem seguir atendendo durante a análise. Gate, Crypto.com, Bitstamp e CoinW ficam desligadas e marcadas “sem pedido ao BC”: não encontramos pedido delas, e quem não pediu tinha até 29/11/2026 para parar de atender no Brasil. Confirme antes de usar. KuCoin, MEXC, HTX e outras não liberam leitura pelo navegador. Na Coinbase entram só os ~80 pares mais negociados. As taxas padrão são estimativas do nível mais básico de cada corretora: ajuste para o seu. Isto é uma ferramenta de cálculo, não recomendação de investimento.</p></details>
 </div></section>
 
 <script>
 {
-const EX={Binance:.1,OKX:.1,Bybit:.1,Bitget:.1,Gate:.1,Kraken:.4,"Crypto.com":.075,Coinbase:.6,"Binance.US":.6,Bitstamp:.4,CoinW:.2,Upbit:.05,Bithumb:.25,"Mercado Bitcoin":.7,Foxbit:.5};
+const EX={Binance:.1,OKX:.1,Bybit:.1,Bitget:.1,Gate:.1,Kraken:.4,"Crypto.com":.075,Coinbase:.6,Bitstamp:.4,CoinW:.2,"Mercado Bitcoin":.7,Foxbit:.5};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let FEE={...EX};try{Object.assign(FEE,JSON.parse(localStorage.getItem('arbFees')||'{}'))}catch(e){}
 const $=id=>document.getElementById(id);
@@ -127,15 +129,18 @@ $('fees').addEventListener('input',ev=>{const e=ev.target.dataset.ex;if(!e)retur
 
 // cotações reconhecidas ao separar símbolos colados (ex.: ETHBTC)
 const QUOTES=['FDUSD','USDT','USDC','TUSD','USDE','USD1','BUSD','DAI','PYUSD','EURI','USD','EUR','BRL','TRY','GBP','JPY','AUD','CAD','CHF','MXN','ARS','PLN','RON','UAH','ZAR','IDR','COP','CZK','KRW','BTC','ETH','BNB','SOL','XRP','DOGE','TRX','DOT'].sort((a,b)=>b.length-a.length);
-const FIAT=['BRL','KRW','USD','EUR','GBP','JPY','TRY'];
+const FIAT=['BRL'];
+const OTHERFIAT=new Set(['USD','EUR','GBP','JPY','TRY','KRW','AUD','CAD','CHF','MXN','ARS','PLN','RON','UAH','ZAR','IDR','COP','CZK']);
+// corretoras que pediram autorização ao Banco Central até 30/10/2026 (podem atender brasileiros durante a análise)
+const BCB=new Set(['Binance','OKX','Bybit','Bitget','Kraken','Coinbase','Mercado Bitcoin','Foxbit']);
 const STABLE=new Set(['USDT','USDC','FDUSD','TUSD','USDE','USD1','BUSD','DAI','PYUSD','USD']);
 const split=s=>{s=s.toUpperCase();for(const q of QUOTES)if(s.length>q.length&&s.endsWith(q))return [s.slice(0,-q.length),q];return null};
 const norm=c=>c.replace(/^XBT$/,'BTC').replace(/^XDG$/,'DOGE');
 
 let P={},STATUS={},ROWS=[],TS=null,timer=null;
-let ON=new Set(Object.keys(EX).filter(e=>e!=='Upbit'));try{const s=JSON.parse(localStorage.getItem('arbOn2')||'null');if(Array.isArray(s))ON=new Set(s.filter(e=>e in EX))}catch(e){}
-const saveOn=()=>{try{localStorage.setItem('arbOn2',JSON.stringify([...ON]))}catch(e){}};
-$('pick').innerHTML=Object.keys(EX).map(e=>`<label><input type="checkbox" data-pk="${esc(e)}" ${ON.has(e)?'checked':''}>${esc(e)}</label>`).join('')+'<button class="ghost" id="pkAll">Todas</button><button class="ghost" id="pkBR">Só as que têm real (R$)</button>';
+let ON=new Set(Object.keys(EX).filter(e=>BCB.has(e)));try{const s=JSON.parse(localStorage.getItem('arbOn3')||'null');if(Array.isArray(s))ON=new Set(s.filter(e=>e in EX))}catch(e){}
+const saveOn=()=>{try{localStorage.setItem('arbOn3',JSON.stringify([...ON]))}catch(e){}};
+$('pick').innerHTML=Object.keys(EX).map(e=>`<label><input type="checkbox" data-pk="${esc(e)}" ${ON.has(e)?'checked':''}>${esc(e)}${BCB.has(e)?'':'<span class="nobc">sem pedido ao BC</span>'}</label>`).join('')+'<button class="ghost" id="pkAll">Todas</button><button class="ghost" id="pkBR">Só as que têm real (R$)</button>';
 const syncPick=()=>$('pick').querySelectorAll('input[data-pk]').forEach(i=>i.checked=ON.has(i.dataset.pk));
 const pickChanged=()=>{saveOn();const miss=[...ON].some(e=>!(e in STATUS));miss?load():(compute(),chips())};
 $('pick').addEventListener('change',ev=>{const e=ev.target.dataset.pk;if(!e)return;ev.target.checked?ON.add(e):ON.delete(e);pickChanged()});
@@ -150,15 +155,8 @@ const SRC={
  Kraken:async()=>{const [ap,tk]=await Promise.all([j('https://api.kraken.com/0/public/AssetPairs'),j('https://api.kraken.com/0/public/Ticker')]);
   for(const [k,t] of Object.entries(tk.result)){const w=ap.result[k]?.wsname;if(!w)continue;const [b,q]=w.split('/');add(b,q,'Kraken',+t.b[0],+t.a[0],+t.v[1]*+t.p[1])}},
  "Crypto.com":async()=>{for(const t of (await j('https://api.crypto.com/exchange/v1/public/get-tickers')).result.data){if(!t.i.includes('_'))continue;const [b,q]=t.i.split('_');add(b,q,'Crypto.com',+t.b,+t.k,+t.vv)}},
- "Binance.US":async()=>{for(const t of await j('https://api.binance.us/api/v3/ticker/24hr')){const s=split(t.symbol);if(s)add(s[0],s[1],'Binance.US',+t.bidPrice,+t.askPrice,+t.quoteVolume)}},
  Bitstamp:async()=>{for(const t of await j('https://www.bitstamp.net/api/v2/ticker/')){const [b,q]=String(t.pair).split('/');if(q)add(b,q,'Bitstamp',+t.bid,+t.ask,+t.volume*+t.last)}},
  CoinW:async()=>{for(const [k,t] of Object.entries((await j('https://api.coinw.com/api/v1/public?command=returnTicker')).data)){if(+t.isFrozen)continue;const [b,q]=k.split('_');if(q)add(b,q,'CoinW',+t.highestBid,+t.lowestAsk,+t.baseVolume)}},
- Upbit:async()=>{const uj=async u=>{for(let k=0;k<4;k++){const r=await fetch(u,{signal:AbortSignal.timeout(20000)});if(r.status===429){await sleep(1200*(k+1));continue}if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}throw new Error('HTTP 429 (limite de consultas)')};
-  const m=(await uj('https://api.upbit.com/v1/market/all')).map(x=>x.market),vol={};
-  for(let i=0;i<m.length;i+=100){await sleep(400);for(const t of await uj('https://api.upbit.com/v1/ticker?markets='+m.slice(i,i+100).join(',')))vol[t.market]=t.acc_trade_price_24h}
-  for(let i=0;i<m.length;i+=100){await sleep(400);for(const o of await uj('https://api.upbit.com/v1/orderbook?markets='+m.slice(i,i+100).join(','))){const u=o.orderbook_units?.[0];if(!u)continue;const [q,b]=o.market.split('-');add(b,q,'Upbit',+u.bid_price,+u.ask_price,vol[o.market])}}},
- Bithumb:async()=>{const [ob,tk]=await Promise.all([j('https://api.bithumb.com/public/orderbook/ALL_KRW?count=1'),j('https://api.bithumb.com/public/ticker/ALL_KRW')]);
-  for(const [c,o] of Object.entries(ob.data)){if(!o||!o.bids||!o.bids.length||!o.asks.length)continue;add(c,'KRW','Bithumb',+o.bids[0].price,+o.asks[0].price,+(tk.data[c]?.acc_trade_value_24H||0))}},
  Foxbit:async()=>{for(const t of (await j('https://api.foxbit.com.br/rest/v3/markets/ticker/24hr')).data){const s=split(t.market_symbol);if(s)add(s[0],s[1],'Foxbit',+t.best?.bid?.price,+t.best?.ask?.price,+t.rolling_24h.quote_volume)}},
  "Mercado Bitcoin":async()=>{const s=await j('https://api.mercadobitcoin.net/api/v4/symbols');const L=s.symbol.filter((x,i)=>s.type[i]==='CRYPTO');
   await Promise.all(Array.from({length:Math.ceil(L.length/40)},(_,i)=>j('https://api.mercadobitcoin.net/api/v4/tickers?symbols='+L.slice(i*40,i*40+40).join(',')).then(tk=>{for(const t of tk){const [b,q]=t.pair.split('-');add(b,q,'Mercado Bitcoin',+t.buy,+t.sell,+t.vol*+t.last)}}).catch(()=>{})))},
@@ -203,7 +201,7 @@ function chips(){
 function compute(){
  const f=e=>(FEE[e]||0)/100,R=[],minv=+$('minv').value||0;
  if(ON.size<1){ROWS=[];$('tb').innerHTML='<tr><td colspan="9" class="empty">Selecione pelo menos uma corretora.</td></tr>';$('hero').innerHTML='<div class="lbl">Nenhuma corretora selecionada</div><div class="big">–</div>';return}
- const ok=x=>ON.has(x.ex)&&(x.vol*(USD[x.q]||0))>=minv;
+ const br=$('bronly').checked,ok=x=>ON.has(x.ex)&&!(br&&OTHERFIAT.has(x.q))&&(x.vol*(USD[x.q]||0))>=minv;
  // 1) mesmo par entre corretoras
  for(const [k,L0] of Object.entries(P)){const L=L0.filter(ok);if(L.length<2)continue;
   for(const B of L)for(const S of L)if(B.ex!==S.ex)R.push({c:k,b:B.b,q:B.q,type:'same',route:`${B.ex} → ${S.ex}`,buy:B.ask,sell:S.bid,g:S.bid/B.ask-1,fees:f(B.ex)+f(S.ex),bx:B.ex,sx:S.ex})}
@@ -226,7 +224,7 @@ function compute(){
  R.sort((a,b)=>b.n-a.n);ROWS=R;render();hero();
 }
 
-const TL={same:'Mesmo par',in:'USDT→local',out:'Local→USDT',tri:'Triangular'};
+const TL={same:'Mesmo par',in:'USDT→R$',out:'R$→USDT',tri:'Triangular'};
 function filtered(){
  const q=$('q').value.trim().toUpperCase(),t=$('type').value,qt=$('quote').value,one=$('best1').checked,pos=$('onlypos').checked,sus=$('nosus').checked,seen=new Set(),out=[];
  for(const r of ROWS){if(q&&!r.c.toUpperCase().includes(q))continue;if(t&&r.type!==t)continue;if(qt&&r.q!==qt&&!(r.type==='tri'&&r.c.includes('/'+qt)))continue;if(pos&&r.n<=0)continue;if(sus&&r.g>0.05)continue;
@@ -277,7 +275,7 @@ async function depth(r,id){
 
 ['q','type','quote','best1','onlypos','nosus'].forEach(id=>$(id).addEventListener('input',render));
 ['amt','wd'].forEach(id=>$(id).addEventListener('input',()=>{render();hero()}));
-$('minv').addEventListener('input',compute);
+$('minv').addEventListener('input',compute);$('bronly').addEventListener('input',compute);
 $('go').onclick=load;
 const sched=()=>{clearInterval(timer);const s=+$('every').value;if(s)timer=setInterval(load,s*1000)};
 $('every').addEventListener('change',sched);
